@@ -6,12 +6,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>מעקב לחץ דם — מרפאת ד"ר דביר</title>
-    <meta name="description" content="מעקב מדידות לחץ דם ודופק בבית: ממוצעים וטבלה מסודרת, ושליחת ריכוז לרופא בוואטסאפ. הנתונים נשמרים רק במכשיר שלכם. פותח ע&quot;י ד&quot;ר אורי דביר.">
+    <meta name="description" content="מעקב מדידות לחץ דם ודופק בבית: טבלה מסודרת ושליחת ריכוז לרופא בוואטסאפ. הנתונים נשמרים רק במכשיר שלכם. פותח ע&quot;י ד&quot;ר אורי דביר.">
     <link rel="canonical" href="https://bp.drdevir.com/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="מעקב לחץ דם">
     <meta property="og:title" content="מעקב לחץ דם — מרפאת ד&quot;ר דביר">
-    <meta property="og:description" content="מעקב מדידות לחץ דם ודופק בבית: ממוצעים וטבלה מסודרת, ושליחת ריכוז לרופא בוואטסאפ. הנתונים נשמרים רק במכשיר שלכם. פותח ע&quot;י ד&quot;ר אורי דביר.">
+    <meta property="og:description" content="מעקב מדידות לחץ דם ודופק בבית: טבלה מסודרת ושליחת ריכוז לרופא בוואטסאפ. הנתונים נשמרים רק במכשיר שלכם. פותח ע&quot;י ד&quot;ר אורי דביר.">
     <meta property="og:url" content="https://bp.drdevir.com/">
     <meta property="og:image" content="https://bp.drdevir.com/icons/og-image.png">
     <meta property="og:image:width" content="1200">
@@ -1202,8 +1202,14 @@ function fmtDateFull(ts) {
     const d = new Date(ts);
     return d.toLocaleDateString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric' });
 }
-function avg(arr, key) {
-    return arr.length ? Math.round(arr.reduce((s,m) => s + m[key], 0) / arr.length) : 0;
+/* סיכום: כמה מדידות ובכמה ימים שונים נמדד בפועל — יום בלי מדידה לא נספר.
+   במקום ממוצע, לבקשת אורי (2026-11-30) */
+function measSummary() {
+    const dayOf = ts => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };   // יום מקומי
+    const days = new Set(meas.map(m => dayOf(m.ts))).size;
+    const n = meas.length === 1 ? 'מדידה אחת' : `${meas.length} מדידות`;
+    const inDays = days === 1 ? 'ביום מדידה אחד' : `ב-${days} ימי מדידה`;
+    return `${n} ${inDays}`;
 }
 
 /* ── RENDER HISTORY ── */
@@ -1228,14 +1234,7 @@ function renderHist() {
         </tr>`;
     }).join('');
 
-    const aS = avg(meas,'sys'), aD = avg(meas,'dia'), aP = avg(meas,'pul');
-    tfoot.innerHTML = `<tr>
-        <td colspan="2">ממוצע (${meas.length})</td>
-        <td class="num-big">${aS}</td>
-        <td class="num-big">${aD}</td>
-        <td>${aP}</td>
-        <td></td>
-    </tr>`;
+    tfoot.innerHTML = `<tr><td colspan="6">סה״כ: ${measSummary()}</td></tr>`;
 }
 
 /* ── CSV EXPORT ── */
@@ -1250,8 +1249,7 @@ function exportCSV() {
     sorted.forEach(m => {
         csv += `${fmtDateFull(m.ts)},${fmtTime(m.ts)},${m.sys},${m.dia},${m.pul}\n`;
     });
-    const aS=avg(meas,'sys'), aD=avg(meas,'dia'), aP=avg(meas,'pul');
-    csv += `\nממוצע,,${aS},${aD},${aP}\n`;
+    csv += `\nסה״כ: ${measSummary()}\n`;
 
     try {
         const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
@@ -1282,8 +1280,6 @@ function sendWhatsApp() {
     if (!meas.length) { toast('אין מדידות לשליחה', 't-err'); return; }
 
     const sorted = [...meas].sort((a,b) => new Date(a.ts) - new Date(b.ts));
-    const aS=avg(meas,'sys'), aD=avg(meas,'dia'), aP=avg(meas,'pul');
-
     const pad = (n,w=3) => String(n).padStart(w,' ');
 
     let msg = `מדידות לחץ דם — ${user.fn} ${user.ln}\n`;
@@ -1299,7 +1295,7 @@ function sendWhatsApp() {
     });
 
     msg += `─────────────────────────\n`;
-    msg += `ממוצע:       ${pad(aS)}  ${pad(aD)}  ${pad(aP)}`;
+    msg += `סה״כ: ${measSummary()}`;
 
     const url = `https://wa.me/972555588571?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
@@ -1311,7 +1307,7 @@ function sendWhatsApp() {
   <div class="about-box" role="dialog" aria-modal="true" aria-labelledby="about-t">
     <div class="about-head"><img src="icons/icon.svg" alt="" width="42" height="42"><h2 id="about-t">מעקב לחץ דם</h2></div>
     <div class="about-body">
-      <p><b>מעקב לחץ דם</b> היא אפליקציה פשוטה למעקב אחר מדידות לחץ דם בבית. מזינים כל מדידה — לחץ עליון, לחץ תחתון ודופק — והאפליקציה מרכזת אותן בטבלה עם ממוצעים, ושולחת את הריכוז לרופא בוואטסאפ בלחיצה אחת.</p>
+      <p><b>מעקב לחץ דם</b> היא אפליקציה פשוטה למעקב אחר מדידות לחץ דם בבית. מזינים כל מדידה — לחץ עליון, לחץ תחתון ודופק — והאפליקציה מרכזת אותן בטבלה מסודרת, ושולחת את הריכוז לרופא בוואטסאפ בלחיצה אחת.</p>
       <p>הפרטים והמדידות נשמרים רק במכשיר שלך ולא נשלחים לשום שרת. הם יוצאים מהמכשיר רק כשבוחרים לשלוח אותם לרופא.</p>
       <hr>
       <h3>איך משתמשים</h3>
