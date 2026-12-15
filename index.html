@@ -1023,6 +1023,35 @@ window.addEventListener('DOMContentLoaded', () => {
     resetDT();
 });
 
+/* ── מקלדת: כשהיא נפתחת בשדות המדידה, גוללים כך שהשדות וכפתור "שמור" יופיעו מעליה ── */
+const KB_MARGIN = 12;   // רווח (פיקסלים) בין כפתור "שמור" לקצה המקלדת
+const KB_FIELDS = ['ms', 'md', 'mp'];
+function fitEntryAboveKeyboard() {
+    const vv = window.visualViewport;
+    if (!vv || !KB_FIELDS.includes(document.activeElement && document.activeElement.id)) return;
+    const top    = document.querySelector('#scr-main .m-grid').getBoundingClientRect().top;
+    const bottom = document.querySelector('#scr-main .btn-pri').getBoundingClientRect().bottom;
+    const visTop = vv.offsetTop, visBottom = vv.offsetTop + vv.height;
+    // אם הכל נכנס — כפתור "שמור" צמוד מעל המקלדת; אחרת — שדות המדידה בראש החלק הגלוי
+    const delta = (bottom - top + 2 * KB_MARGIN <= vv.height)
+        ? bottom - (visBottom - KB_MARGIN)
+        : top - (visTop + KB_MARGIN);
+    if (Math.abs(delta) > 2) window.scrollBy(0, delta);
+}
+(function () {
+    let stopAt = 0;
+    const onResize = () => { if (Date.now() < stopAt) fitEntryAboveKeyboard(); };
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+    KB_FIELDS.forEach(id => {
+        const input = document.getElementById(id);
+        if (!input) return;
+        input.addEventListener('focus', () => {
+            stopAt = Date.now() + 1500;   // מגיבים לשינוי גודל המסך רק בזמן פתיחת המקלדת
+            [100, 350, 700].forEach(ms => setTimeout(fitEntryAboveKeyboard, ms));
+        });
+    });
+})();
+
 /* ── HELPERS ── */
 function $(id) { return document.getElementById(id); }
 function show(id) { $(id) && $(id).classList.remove('hidden'); }
